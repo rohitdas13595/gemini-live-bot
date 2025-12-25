@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebRTC Voice Bot with Gemini Live</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 28px;
+            margin-bottom: 5px;
+        }
+
+        .status {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            padding: 25px;
+        }
+
+        .video-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .video-container {
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+            aspect-ratio: 16/9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            flex: 1;
+            min-width: 120px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-danger {
+            background: #ef5350;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #e53935;
+        }
+
+        .btn-success {
+            background: #66bb6a;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #5cb860;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .chat-section {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border-left: 2px solid #e0e0e0;
+            padding-left: 20px;
+        }
+
+        .chat-display {
+            flex: 1;
+            background: #f5f5f5;
+            border-radius: 10px;
+            padding: 15px;
+            overflow-y: auto;
+            max-height: 400px;
+            min-height: 200px;
+        }
+
+        .message {
+            margin-bottom: 12px;
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        .user-msg {
+            background: #667eea;
+            color: white;
+            margin-left: 20px;
+            text-align: right;
+        }
+
+        .bot-msg {
+            background: #e0e0e0;
+            color: #333;
+            margin-right: 20px;
+        }
+
+        .chat-input {
+            display: flex;
+            gap: 10px;
+        }
+
+        input[type="text"] {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .recording-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            background: #ef5350;
+            border-radius: 50%;
+            animation: pulse 1s infinite;
+            margin-right: 8px;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .info-box {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            font-size: 13px;
+            color: #856404;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+
+            .chat-section {
+                border-left: none;
+                border-top: 2px solid #e0e0e0;
+                padding-left: 0;
+                padding-top: 20px;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎙️ WebRTC Voice Bot</h1>
+            <div class="status">Powered by Gemini Live API (Backend)</div>
+        </div>
+
+        <div class="main-content">
+            <div class="video-section">
+                <div class="info-box">
+                    ℹ️ Your Gemini API Key will be sent to backend securely
+                </div>
+
+                <input type="text" id="apiKey" placeholder="Enter Gemini API Key"
+                    style="padding: 10px; border-radius: 8px; border: 2px solid #e0e0e0;">
+
+                <div class="video-container">
+                    <video id="localVideo" playsinline></video>
+                </div>
+
+                <div class="controls">
+                    <button class="btn-primary" id="startBtn">Start Call</button>
+                    <button class="btn-danger" id="stopBtn" disabled>Stop Call</button>
+                    <button class="btn-success" id="recordVideoBtn" disabled>Record Video</button>
+                    <button class="btn-danger" id="stopVideoBtn" disabled>Stop Video</button>
+                </div>
+
+                <div class="controls">
+                    <button class="btn-success" id="recordScreenBtn" disabled>Record Screen</button>
+                    <button class="btn-danger" id="stopScreenBtn" disabled>Stop Screen</button>
+                </div>
+            </div>
+
+            <div class="chat-section">
+                <h3 style="color: #333;">Chat</h3>
+                <div class="chat-display" id="chatDisplay"></div>
+                <div class="chat-input">
+                    <input type="text" id="messageInput" placeholder="Type a message..." autocomplete="off" disabled>
+                    <button class="btn-primary" id="sendBtn" disabled>Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const apiKeyInput = document.getElementById('apiKey');
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const recordVideoBtn = document.getElementById('recordVideoBtn');
+        const stopVideoBtn = document.getElementById('stopVideoBtn');
+        const recordScreenBtn = document.getElementById('recordScreenBtn');
+        const stopScreenBtn = document.getElementById('stopScreenBtn');
+        const messageInput = document.getElementById('messageInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const chatDisplay = document.getElementById('chatDisplay');
+        const localVideo = document.getElementById('localVideo');
+
+        let ws = null;
+        let localStream = null;
+        let screenStream = null;
+        let mediaRecorder = null;
+        let screenRecorder = null;
+        let recordedChunks = [];
+        let isCallActive = false;
+
+        let audioContext = null;
+        let processor = null;
+        let audioInput = null;
+
+        function arrayBufferToBase64(buffer) {
+            let binary = '';
+            const bytes = new Uint8Array(buffer);
+            const len = bytes.byteLength;
+            for (let i = 0; i < len; i++) {
+                binary += String.fromCharCode(bytes[i]);
+            }
+            return window.btoa(binary);
+        }
+
+        async function startAudioStreaming() {
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioInput = audioContext.createMediaStreamSource(stream);
+                processor = audioContext.createScriptProcessor(4096, 1, 1);
+
+                processor.onaudioprocess = (e) => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        const inputData = e.inputBuffer.getChannelData(0);
+                        const pcmData = new Int16Array(inputData.length);
+                        for (let i = 0; i < inputData.length; i++) {
+                            pcmData[i] = Math.max(-1, Math.min(1, inputData[i])) * 0x7FFF;
+                        }
+                        const base64Data = arrayBufferToBase64(pcmData.buffer);
+                        ws.send(JSON.stringify({
+                            type: 'audio-chunk',
+                            data: base64Data
+                        }));
+                    }
+                };
+
+                audioInput.connect(processor);
+                processor.connect(audioContext.destination);
+                console.log('Audio streaming started at 16000Hz');
+            } catch (err) {
+                console.error('Failed to start audio streaming:', err);
+            }
+        }
+
+        function stopAudioStreaming() {
+            if (processor) {
+                processor.disconnect();
+                processor = null;
+            }
+            if (audioInput) {
+                audioInput.disconnect();
+                audioInput = null;
+            }
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            console.log('Audio streaming stopped');
+        }
+
+        let nextPlayTime = 0;
+        function playBotAudio(base64Data) {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+            }
+            const binaryString = window.atob(base64Data);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            const pcmData = new Int16Array(bytes.buffer);
+            const floatData = new Float32Array(pcmData.length);
+            for (let i = 0; i < pcmData.length; i++) {
+                floatData[i] = pcmData[i] / 0x7FFF;
+            }
+
+            const buffer = audioContext.createBuffer(1, floatData.length, 24000); // Gemini output is usually 24kHz
+            buffer.getChannelData(0).set(floatData);
+            const source = audioContext.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioContext.destination);
+            
+            const currentTime = audioContext.currentTime;
+            if (nextPlayTime < currentTime) {
+                nextPlayTime = currentTime;
+            }
+            source.start(nextPlayTime);
+            nextPlayTime += buffer.duration;
+        }
+
+        // WebSocket Setup
+        function setupWebSocket() {
+            ws = new WebSocket('ws://localhost:8080/ws');
+
+            ws.onopen = () => {
+                console.log('WebSocket connected');
+                // Initialize Gemini after WebSocket connects
+                if (apiKeyInput.value) {
+                    ws.send(JSON.stringify({
+                        type: 'init-gemini',
+                        apiKey: apiKeyInput.value
+                    }));
+                }
+            };
+
+            ws.onmessage = async (event) => {
+                const msg = JSON.parse(event.data);
+
+                if (msg.type === 'answer') {
+                    const answer = new RTCSessionDescription({
+                        type: 'answer',
+                        sdp: msg.sdp
+                    });
+                    await peerConnection.setRemoteDescription(answer);
+                } else if (msg.type === 'ice-candidate') {
+                    try {
+                        const candidate = new RTCIceCandidate(msg.candidate);
+                        await peerConnection.addIceCandidate(candidate);
+                    } catch (e) {
+                        console.error('ICE candidate error:', e);
+                    }
+                } else if (msg.type === 'gemini-initialized') {
+                    addMessage('🤖 ' + msg.message, 'bot');
+                    messageInput.disabled = false;
+                    sendBtn.disabled = false;
+                } else if (msg.type === 'bot-message') {
+                    addMessage(msg.message, 'bot');
+                } else if (msg.type === 'bot-audio') {
+                    playBotAudio(msg.data);
+                } else if (msg.type === 'error') {
+                    addMessage('❌ Error: ' + msg.error, 'bot');
+                    if (msg.error.includes('Gemini disconnected')) {
+                        stopCall();
+                        alert('Gemini Session Ended: ' + msg.error);
+                    }
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+                addMessage('❌ Connection error', 'bot');
+            };
+
+            ws.onclose = () => {
+                console.log('WebSocket disconnected');
+                messageInput.disabled = true;
+                sendBtn.disabled = true;
+            };
+        }
+
+        // WebRTC Setup
+        let peerConnection = null;
+
+        async function startCall() {
+            if (!apiKeyInput.value) {
+                addMessage('⚠️ Please enter your Gemini API key', 'bot');
+                return;
+            }
+
+            setupWebSocket();
+
+            // Get user media
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    audio: true,
+                    video: { width: 1280, height: 720 }
+                });
+            } catch (error) {
+                addMessage('❌ Failed to access camera/microphone', 'bot');
+                return;
+            }
+
+            localVideo.srcObject = localStream;
+
+            // Create peer connection
+            peerConnection = new RTCPeerConnection({
+                iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }]
+            });
+
+            // Add tracks to peer connection
+            localStream.getTracks().forEach(track => {
+                peerConnection.addTrack(track, localStream);
+            });
+
+            // Handle ICE candidates
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate && ws && ws.readyState === WebSocket.OPEN) {
+                    ws.send(JSON.stringify({
+                        type: 'ice-candidate',
+                        candidate: event.candidate.toJSON()
+                    }));
+                }
+            };
+
+            // Create offer
+            const offer = await peerConnection.createOffer();
+            await peerConnection.setLocalDescription(offer);
+
+            ws.send(JSON.stringify({
+                type: 'offer',
+                sdp: offer.sdp
+            }));
+
+            isCallActive = true;
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            recordVideoBtn.disabled = false;
+            recordScreenBtn.disabled = false;
+
+            await startAudioStreaming();
+
+            addMessage('✅ Call started', 'bot');
+        }
+
+        function stopCall() {
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+            }
+            if (peerConnection) {
+                peerConnection.close();
+            }
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.close();
+            }
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+            if (screenRecorder && screenRecorder.state !== 'inactive') {
+                screenRecorder.stop();
+            }
+
+            stopAudioStreaming();
+
+            localVideo.srcObject = null;
+
+            isCallActive = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+            recordVideoBtn.disabled = true;
+            stopVideoBtn.disabled = true;
+            recordScreenBtn.disabled = true;
+            stopScreenBtn.disabled = true;
+            messageInput.disabled = true;
+            sendBtn.disabled = true;
+
+            addMessage('📞 Call ended', 'bot');
+        }
+
+        async function recordVideo() {
+            recordedChunks = [];
+            mediaRecorder = new MediaRecorder(localStream, {
+                mimeType: 'video/webm;codecs=vp9'
+            });
+
+            mediaRecorder.ondataavailable = (event) => {
+                recordedChunks.push(event.data);
+            };
+
+            mediaRecorder.onstop = async () => {
+                const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                await saveRecording(blob, 'video');
+                addMessage('📹 Video saved to backend', 'bot');
+            };
+
+            mediaRecorder.start();
+            recordVideoBtn.disabled = true;
+            stopVideoBtn.disabled = false;
+            addMessage('🔴 Recording video...', 'bot');
+        }
+
+        function stopVideo() {
+            if (mediaRecorder) {
+                mediaRecorder.stop();
+            }
+            recordVideoBtn.disabled = false;
+            stopVideoBtn.disabled = true;
+        }
+
+        async function recordScreen() {
+            try {
+                screenStream = await navigator.mediaDevices.getDisplayMedia({
+                    video: { cursor: 'always' }
+                });
+            } catch (error) {
+                addMessage('❌ Failed to capture screen', 'bot');
+                return;
+            }
+
+            recordedChunks = [];
+            screenRecorder = new MediaRecorder(screenStream, {
+                mimeType: 'video/webm;codecs=vp9'
+            });
+
+            screenRecorder.ondataavailable = (event) => {
+                recordedChunks.push(event.data);
+            };
+
+            screenRecorder.onstop = async () => {
+                const blob = new Blob(recordedChunks, { type: 'video/webm' });
+                await saveRecording(blob, 'screen');
+                addMessage('💾 Screen recording saved to backend', 'bot');
+            };
+
+            screenRecorder.start();
+            recordScreenBtn.disabled = true;
+            stopScreenBtn.disabled = false;
+            addMessage('🔴 Recording screen...', 'bot');
+        }
+
+        function stopScreen() {
+            if (screenRecorder) {
+                screenRecorder.stop();
+            }
+            if (screenStream) {
+                screenStream.getTracks().forEach(track => track.stop());
+            }
+            recordScreenBtn.disabled = false;
+            stopScreenBtn.disabled = true;
+        }
+
+        async function saveRecording(blob, type) {
+            const formData = new FormData();
+            formData.append('file', blob, `${type}-${Date.now()}.webm`);
+
+            try {
+                await fetch(`/api/upload?type=${type}`, {
+                    method: 'POST',
+                    body: formData
+                });
+            } catch (error) {
+                console.error('Upload error:', error);
+            }
+        }
+
+        function sendMessage() {
+            const text = messageInput.value.trim();
+            if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+
+            addMessage(text, 'user');
+            messageInput.value = '';
+
+            ws.send(JSON.stringify({
+                type: 'send-message',
+                text: text
+            }));
+        }
+
+        function addMessage(text, sender) {
+            const msgEl = document.createElement('div');
+            msgEl.className = `message ${sender}-msg`;
+            msgEl.textContent = text;
+            chatDisplay.appendChild(msgEl);
+            chatDisplay.scrollTop = chatDisplay.scrollHeight;
+        }
+
+        // Event Listeners
+        startBtn.addEventListener('click', startCall);
+        stopBtn.addEventListener('click', stopCall);
+        recordVideoBtn.addEventListener('click', recordVideo);
+        stopVideoBtn.addEventListener('click', stopVideo);
+        recordScreenBtn.addEventListener('click', recordScreen);
+        stopScreenBtn.addEventListener('click', stopScreen);
+        sendBtn.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendMessage();
+        });
+    </script>
+</body>
+
+</html>
